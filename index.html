@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Make testnet requests for the DashPay wallet to approve: transfers, withdrawals, keys and key limits." />
+    <title>DashPay request tester</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>DashPay request tester <span class="chip">Testnet</span></h1>
+        <p>Make a request here, approve it in the DashPay wallet, and come back to see how it ended.</p>
+      </header>
+
+      <section id="returned" class="card returned" hidden aria-live="polite">
+        <h2 id="returned-title"></h2>
+        <p id="returned-text"></p>
+        <p id="returned-what" class="muted"></p>
+        <p id="returned-change" class="muted"></p>
+      </section>
+
+      <form id="form" novalidate>
+        <section class="card">
+          <h2>Your identity</h2>
+          <label for="who">Username or identity ID in the wallet you are testing</label>
+          <div class="row">
+            <input id="who" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="alice" />
+            <button type="button" id="load" class="secondary">Load</button>
+          </div>
+          <p id="who-status" class="status muted" role="status">The wallet has to be on testnet, with this identity in it.</p>
+        </section>
+
+        <section class="card">
+          <h2>What to ask for</h2>
+          <div class="kinds" role="radiogroup" aria-label="What to ask for">
+            <label><input type="radio" name="kind" value="transfer" checked /><span>Send credits</span></label>
+            <label><input type="radio" name="kind" value="withdraw" /><span>Withdraw</span></label>
+            <label><input type="radio" name="kind" value="addKey" /><span>Add a key</span></label>
+            <label><input type="radio" name="kind" value="limits" /><span>Raise key limits</span></label>
+            <label><input type="radio" name="kind" value="disableKey" /><span>Turn off a key</span></label>
+            <label><input type="radio" name="kind" value="document" /><span>Write a document</span></label>
+          </div>
+
+          <div class="panels">
+            <div data-panel="transfer">
+              <label for="transfer-to">To</label>
+              <input id="transfer-to" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username, identity ID or Platform address" />
+              <label for="transfer-amount">Amount in DASH</label>
+              <input id="transfer-amount" inputmode="decimal" value="0.001" />
+              <p class="muted">Ask for more than the identity holds to see the wallet offer a top-up.</p>
+            </div>
+            <div data-panel="withdraw">
+              <label for="withdraw-address">To a testnet address</label>
+              <input id="withdraw-address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="y…" />
+              <label for="withdraw-amount">Amount in DASH</label>
+              <input id="withdraw-amount" inputmode="decimal" value="0.005" />
+              <p class="muted">Use the wallet's own receive address to see it as an internal transfer. The payout takes a few minutes.</p>
+            </div>
+            <div data-panel="addKey">
+              <label for="key-kind">Kind of key</label>
+              <select id="key-kind">
+                <option value="limited">With a spending limit and an expiry</option>
+                <option value="unlimited">Without limits</option>
+                <option value="critical">Critical, for every contract (shows the warning)</option>
+              </select>
+              <div class="pair">
+                <div><label for="key-budget">Spending limit in DASH</label><input id="key-budget" inputmode="decimal" value="0.01" /></div>
+                <div><label for="key-days">Days until it expires</label><input id="key-days" inputmode="numeric" value="7" /></div>
+              </div>
+              <p class="muted">Nobody can use the new key: this page throws its private half away.</p>
+            </div>
+            <div data-panel="limits">
+              <label for="limits-key">Key</label>
+              <select id="limits-key"><option value="">Load your identity first</option></select>
+              <div class="pair">
+                <div><label for="limits-budget">Add to its limit, in DASH</label><input id="limits-budget" inputmode="decimal" value="0.01" /></div>
+                <div><label for="limits-days">Add days to its expiry</label><input id="limits-days" inputmode="numeric" value="7" /></div>
+              </div>
+              <p class="muted">Only keys that already have limits are listed. Leave a field empty to keep that limit. No such key yet? Add one first.</p>
+            </div>
+            <div data-panel="disableKey">
+              <label for="disable-key">Key</label>
+              <select id="disable-key"><option value="">Load your identity first</option></select>
+              <p class="muted">Only keys with limits are listed, so the wallet's own keys stay safe. A key that is turned off stays off, and an app that signed in with it has to sign in again.</p>
+            </div>
+            <div data-panel="document">
+              <p class="muted">Writes one small, harmless document: a name reservation with random contents. It takes no username.</p>
+            </div>
+          </div>
+
+          <label class="check"><input type="checkbox" id="come-back" checked /><span>Offer a way back here when the wallet is done</span></label>
+
+          <details>
+            <summary>More options</summary>
+            <label for="fault">Make it wrong on purpose</label>
+            <select id="fault"></select>
+            <div class="pair">
+              <div><label for="minutes">Minutes it stays valid</label><input id="minutes" inputmode="numeric" value="55" /></div>
+              <div><label for="fee">Raised fee, in percent</label><input id="fee" inputmode="numeric" value="0" /></div>
+            </div>
+            <div class="pair">
+              <div><label for="core-rate">Withdrawal fee rate</label>
+                <select id="core-rate"><option>1</option><option>2</option><option>5</option><option>21</option><option>144</option></select></div>
+              <div><label for="app-id">App contract ID</label><input id="app-id" autocomplete="off" spellcheck="false" placeholder="Optional" /></div>
+            </div>
+          </details>
+
+          <button type="submit" id="create" class="primary">Create request</button>
+          <p id="error" class="status error" role="alert"></p>
+        </section>
+      </form>
+
+      <section class="card" id="recent">
+        <h2>Recent requests</h2>
+        <p class="muted" id="recent-empty">Requests you make in this browser are listed here. Open one again to check that the wallet does not sign it twice.</p>
+        <ul id="recent-list"></ul>
+      </section>
+
+      <footer class="muted">
+        Need testnet DASH? <a href="https://faucet.dashhq.org/" target="_blank" rel="noopener">Use the faucet</a>.
+        This page never asks for a key or a recovery phrase. <a href="https://github.com/PastaPastaPasta/dash-sign-tester" target="_blank" rel="noopener">Source</a>
+      </footer>
+    </main>
+
+    <dialog id="request" aria-labelledby="request-title">
+      <h2 id="request-title">Approve it in DashPay</h2>
+      <p id="request-what"></p>
+      <a id="open" class="button primary">Open in DashPay</a>
+      <button type="button" id="copy" class="secondary">Copy link</button>
+      <div class="qr"><canvas id="qr" width="264" height="264" role="img" aria-label="QR code of the request"></canvas></div>
+      <p id="request-status" class="muted" role="status"></p>
+      <button type="button" id="close" class="secondary">Close</button>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
