@@ -4,8 +4,8 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { createBase58check } from '@scure/base'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { type Ask, type IdentityInfo, formatDash, parseDash } from './model'
-import { DAY_MS, transitionBytes, withdrawalScript } from './requests'
+import { type Ask, type IdentityInfo, formatDash, looksLikeId, parseDash } from './model'
+import { DAY_MS, minWithdrawal, nextNonce, transitionBytes, withdrawalScript } from './requests'
 
 const ALICE = '2GbdAouQuca93htg2Vd1baGfTvD5rrHYH9grazrk1s65'
 const BOB = '64VKCEsdQnHvaKxVobZ2x4u93JJzuWi1SSDFdsCbVR9s'
@@ -37,6 +37,20 @@ describe('amounts', () => {
   })
 })
 
+describe('ids and nonces', () => {
+  it('takes only base58 of 32 bytes as an id', () => {
+    expect(looksLikeId(ALICE)).toBe(true)
+    expect(looksLikeId('z'.repeat(44))).toBe(false)
+    expect(looksLikeId('alice')).toBe(false)
+  })
+
+  it('leaves out the bits that mark skipped nonces', () => {
+    expect(nextNonce(undefined)).toBe(1n)
+    expect(nextNonce(8n)).toBe(9n)
+    expect(nextNonce((0b101n << 40n) | 8n)).toBe(9n)
+  })
+})
+
 describe('withdrawalScript', () => {
   it('takes testnet addresses only', () => {
     expect(bytesToHex(withdrawalScript(address(140)))).toBe(`76a914${bytesToHex(HASH)}88ac`)
@@ -55,10 +69,10 @@ describe('transitionBytes', () => {
   })
 
   it('withdraws to the script of the address', () => {
-    const withdrawal = w.IdentityCreditWithdrawalTransition.fromStateTransition(build({ kind: 'withdraw', address: address(140), amount: 1_000_000n, coreFeeRate: 144 }))
+    const withdrawal = w.IdentityCreditWithdrawalTransition.fromStateTransition(build({ kind: 'withdraw', address: address(140), amount: minWithdrawal(144), coreFeeRate: 144 }))
     expect(withdrawal.outputScript?.toHex()).toBe(`76a914${bytesToHex(HASH)}88ac`)
-    expect([withdrawal.amount, withdrawal.coreFeePerByte, withdrawal.nonce]).toEqual([1_000_000n, 144, 9n])
-    expect(() => build({ kind: 'withdraw', address: address(140), amount: 999_999n, coreFeeRate: 1 })).toThrow('smallest withdrawal')
+    expect([withdrawal.amount, withdrawal.coreFeePerByte, withdrawal.nonce]).toEqual([28_360_000n, 144, 9n])
+    expect(() => build({ kind: 'withdraw', address: address(140), amount: 1_189_999n, coreFeeRate: 1 })).toThrow('smallest withdrawal')
   })
 
   it('adds a key with limits, proved by the key itself', () => {

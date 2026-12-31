@@ -45,6 +45,7 @@ describe('buildSignUri', () => {
 describe('outcomes', () => {
   it('reads an unknown answer as a failure and knows every expected one', () => {
     expect(outcomeOf('something-new')).toBe(OUTCOMES.failed)
+    expect(outcomeOf('constructor')).toBe(OUTCOMES.failed)
     for (const answer of Object.values(EXPECTED)) expect(OUTCOMES[answer]).toBeDefined()
   })
 })

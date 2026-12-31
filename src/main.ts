@@ -5,6 +5,7 @@ import { EXPECTED, FAULTS, type Fault, MAX_MINUTES, buildSignUri, outcomeOf } fr
 interface SavedRequest {
   id: string
   what: string
+  signer: string
   uri: string
   expiresAt: number
   identityId: string
@@ -68,7 +69,8 @@ function describeKey(key: IdentityKey): string {
 function problem(error: unknown): string {
   if (error instanceof InputError) return error.message
   console.error(error)
-  return 'Testnet did not answer. Try again in a moment.'
+  const detail = error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? error)
+  return `That did not work. Try again in a moment. (${detail.slice(0, 160)})`
 }
 
 function wholeNumber(id: string, label: string, min: number, max: number): number {
@@ -189,8 +191,10 @@ async function createRequest() {
   if (appId && !looksLikeId(appId)) throw new InputError('The app contract ID is not valid.')
   const fault = value('fault') as Fault
   const signer = identity ?? (await useIdentity())
+  const turn = loadCount
   const { buildTransition } = await platform()
   const built = await buildTransition(ask, signer.id, fee)
+  if (turn !== loadCount) throw new InputError('The identity was changed meanwhile. Create the request again.')
   showIdentity(built.identity)
   const id = newId()
   const callbackUrl = $('come-back').checked ? `${location.origin}${location.pathname}?r=${id}` : undefined
@@ -198,6 +202,7 @@ async function createRequest() {
     ...buildSignUri({ transition: built.bytes, minutes, callbackUrl, appId, fault }),
     id,
     what,
+    signer: built.identity.name ?? shortId(signer.id),
     identityId: signer.id,
     balance: built.identity.balance.toString(),
     keyId: ask.kind === 'limits' ? ask.keyId : undefined,
@@ -222,13 +227,20 @@ function showStatus() {
 
 async function showRequest(request: SavedRequest) {
   shown = request
-  $('request-what').textContent = request.what
+  $('request-what').textContent = `${request.what}, signed by ${request.signer}`
   $<HTMLAnchorElement>('open').href = request.uri
   $('copy').textContent = 'Copy link'
-  await QRCode.toCanvas($<HTMLCanvasElement>('qr'), request.uri, { width: 528, margin: 2, errorCorrectionLevel: 'L' })
-  $('qr').removeAttribute('style')
   if (!dialog.open) dialog.showModal()
   showStatus()
+  const canvas = $<HTMLCanvasElement>('qr')
+  try {
+    await QRCode.toCanvas(canvas, request.uri, { width: 528, margin: 2, errorCorrectionLevel: 'L' })
+    canvas.removeAttribute('style')
+    canvas.hidden = false
+  } catch (error) {
+    console.error(error)
+    canvas.hidden = true
+  }
 }
 
 function showRecent() {
@@ -256,6 +268,8 @@ async function showReturn() {
   const query = new URLSearchParams(location.search)
   const answer = query.get('ac')
   if (answer === null) return
+  // A reload must not put this answer over a newer one.
+  history.replaceState(null, '', location.pathname)
   const requests = read()
   const request = requests.find((candidate) => candidate.id === query.get('r'))
   if (request) {
@@ -270,8 +284,8 @@ async function showReturn() {
   $('returned-title').textContent = outcome.title
   $('returned-text').textContent = expected
     ? expected === answer
-      ? 'That is the right answer: this request was wrong on purpose.'
-      : `This request was wrong on purpose. The right answer is "${outcomeOf(expected).title}".`
+      ? 'That is the expected answer: this request was wrong on purpose.'
+      : `This request was wrong on purpose. The expected answer is "${outcomeOf(expected).title}".`
     : outcome.text
   $('returned-what').textContent = `${request?.what ?? 'A request from another browser'} (answer: ${answer.slice(0, 20)})`
   if (!request) return

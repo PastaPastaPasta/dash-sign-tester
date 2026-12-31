@@ -1,3 +1,5 @@
+import { base58 } from '@scure/base'
+
 export const CREDITS_PER_DASH = 100_000_000_000n
 
 export interface IdentityKey {
@@ -42,5 +44,12 @@ export function formatDash(credits: bigint): string {
   return `${credits / CREDITS_PER_DASH}${fraction ? `.${fraction}` : ''}`
 }
 
-export const looksLikeId = (text: string) => /^[1-9A-HJ-NP-Za-km-z]{42,44}$/.test(text)
+/** Whether `text` is a base58 Platform id: 32 bytes. */
+export function looksLikeId(text: string): boolean {
+  try {
+    return base58.decode(text).length === 32
+  } catch {
+    return false
+  }
+}
 export const isPlatformAddress = (text: string) => /^tdash1/i.test(text.trim())

@@ -8,7 +8,11 @@ export const DAY_MS = 86_400_000
 const DPNS_CONTRACT = 'GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec'
 const TESTNET_P2PKH = 140
 const TESTNET_P2SH = 19
-const MIN_WITHDRAWAL = 1_000_000n
+const MIN_PAYOUT = 1_000_000n
+const WITHDRAWAL_TX_BYTES = 190n
+const CREDITS_PER_DUFF = 1000n
+/** Platform keeps the last nonce in the low 40 bits; the rest mark the ones skipped before it. */
+const NONCE_MASK = (1n << 40n) - 1n
 
 let connecting: Promise<w.EvoSDK> | undefined
 
@@ -73,6 +77,11 @@ function proveKey(privateKey: Uint8Array, message: Uint8Array): Uint8Array {
   const signature = secp256k1.sign(sha256(sha256(message)), privateKey, { prehash: false, lowS: true, format: 'recovered' })
   return Uint8Array.from([31 + signature[0]!, ...signature.slice(1)])
 }
+
+export const nextNonce = (stored: bigint | undefined) => ((stored ?? 0n) & NONCE_MASK) + 1n
+
+/** Platform's smallest withdrawal: what has to be paid out, plus the Core fee taken from it. */
+export const minWithdrawal = (coreFeeRate: number) => MIN_PAYOUT + WITHDRAWAL_TX_BYTES * CREDITS_PER_DUFF * BigInt(coreFeeRate)
 
 export interface ChainState {
   /** The nonce this request takes: one past the last one used. */
@@ -153,7 +162,7 @@ export function transitionBytes(ask: Exclude<Ask, { kind: 'document' }>, chain: 
       return new w.IdentityCreditTransfer(transferOptions({ senderId: identity.id, recipientId: ask.to, amount: ask.amount, nonce, userFeeIncrease: fee }))
         .toStateTransition().toBytes()
     case 'withdraw':
-      if (ask.amount < MIN_WITHDRAWAL) throw new InputError(`The smallest withdrawal is ${formatDash(MIN_WITHDRAWAL)} DASH.`)
+      if (ask.amount < minWithdrawal(ask.coreFeeRate)) throw new InputError(`The smallest withdrawal at this fee rate is ${formatDash(minWithdrawal(ask.coreFeeRate))} DASH.`)
       return new w.IdentityCreditWithdrawalTransition({
         identityId: identity.id,
         amount: ask.amount,
@@ -205,10 +214,10 @@ export async function buildTransition(ask: Ask, identityId: string, fee = 0) {
   const sdk = await connect()
   const identity = await loadIdentity(identityId)
   if (ask.kind === 'document') {
-    const nonce = ((await sdk.identities.contractNonce(identityId, DPNS_CONTRACT)) ?? 0n) + 1n
+    const nonce = nextNonce(await sdk.identities.contractNonce(identityId, DPNS_CONTRACT))
     return { identity, bytes: preorderBytes(sdk, identityId, nonce, fee) }
   }
-  const nonce = ((await sdk.identities.nonce(identityId)) ?? 0n) + 1n
+  const nonce = nextNonce(await sdk.identities.nonce(identityId))
   const resolved = ask.kind === 'transfer' && !isPlatformAddress(ask.to) ? { ...ask, to: await resolveIdentity(ask.to) } : ask
   return { identity, bytes: transitionBytes(resolved, { identity, nonce }, fee) }
 }

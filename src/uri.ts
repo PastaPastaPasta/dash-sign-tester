@@ -63,4 +63,4 @@ export const OUTCOMES: Record<string, Outcome> = {
 }
 
 /** An app must read an answer it does not know as a failure. */
-export const outcomeOf = (answer: string): Outcome => OUTCOMES[answer] ?? OUTCOMES.failed!
+export const outcomeOf = (answer: string): Outcome => (Object.hasOwn(OUTCOMES, answer) ? OUTCOMES[answer] : OUTCOMES.failed)!
