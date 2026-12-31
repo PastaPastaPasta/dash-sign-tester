@@ -28,7 +28,7 @@
           <h2>Your identity</h2>
           <label for="who">Username or identity ID in the wallet you are testing</label>
           <div class="row">
-            <input id="who" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="alice" />
+            <input id="who" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="alice" />
             <button type="button" id="load" class="secondary">Load</button>
           </div>
           <p id="who-status" class="status muted" role="status">The wallet has to be on testnet, with this identity in it.</p>
@@ -48,14 +48,14 @@
           <div class="panels">
             <div data-panel="transfer">
               <label for="transfer-to">To</label>
-              <input id="transfer-to" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username, identity ID or Platform address" />
+              <input id="transfer-to" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Username, identity ID or Platform address" />
               <label for="transfer-amount">Amount in DASH</label>
               <input id="transfer-amount" inputmode="decimal" value="0.001" />
               <p class="muted">Ask for more than the identity holds to see the wallet offer a top-up.</p>
             </div>
             <div data-panel="withdraw">
               <label for="withdraw-address">To a testnet address</label>
-              <input id="withdraw-address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="y…" />
+              <input id="withdraw-address" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="y…" />
               <label for="withdraw-amount">Amount in DASH</label>
               <input id="withdraw-amount" inputmode="decimal" value="0.005" />
               <p class="muted">Use the wallet's own receive address to see it as an internal transfer. The payout takes a few minutes.</p>
